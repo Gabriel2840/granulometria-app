@@ -1,0 +1,14 @@
+{
+  "name": "Granulometria de Moagem — Borborema",
+  "short_name": "Granulometria",
+  "description": "Registro e acompanhamento da distribuição granulométrica da moagem.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#667eea",
+  "theme_color": "#667eea",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

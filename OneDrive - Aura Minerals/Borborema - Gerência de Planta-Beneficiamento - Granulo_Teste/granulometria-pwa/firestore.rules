@@ -1,0 +1,30 @@
+rules_version = '2';
+
+// Regras de segurança do Firestore — Granulometria de Moagem (Borborema)
+//
+// Princípio: o link do app é público, MAS os dados só podem ser lidos ou
+// gravados por quem estiver autenticado (login compartilhado da equipe).
+// Sem login válido, ninguém lê nem escreve nada. É isto que protege os
+// dados operacionais da planta — NÃO o fato de a chave estar escondida.
+//
+// Cole estas regras em: Firebase Console > Firestore Database > Regras.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Ensaios de granulometria
+    match /ensaios/{id} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Configuração das malhas
+    match /config/{id} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Tudo o mais fica bloqueado
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

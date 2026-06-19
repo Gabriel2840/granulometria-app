@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#667eea">
+    <title>Granulometria de Moagem — Borborema</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./icon.svg">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; background: white; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.15); overflow: hidden; }
+
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; position: relative; }
+        .header h1 { font-size: 26px; margin-bottom: 5px; }
+        .header p { opacity: 0.9; font-size: 14px; }
+        .header .logout { position: absolute; top: 20px; right: 20px; background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.4); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+        .header .logout:hover { background: rgba(255,255,255,0.3); }
+
+        /* Banner de status de conexão / sincronização */
+        .status-bar { display: flex; align-items: center; gap: 8px; padding: 8px 30px; font-size: 13px; font-weight: 500; }
+        .status-bar.online { background: #e6f7ee; color: #137a44; }
+        .status-bar.offline { background: #fff4e5; color: #9a5b00; }
+        .status-bar.pending { background: #fdecea; color: #a31515; }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+
+        .content { display: grid; grid-template-columns: 280px 1fr; min-height: 600px; }
+        @media (max-width: 800px) { .content { grid-template-columns: 1fr; } }
+
+        .sidebar { background: #f8f9fa; padding: 20px; border-right: 1px solid #e9ecef; overflow-y: auto; }
+        .sidebar h2 { font-size: 15px; color: #333; margin: 20px 0 12px 0; }
+        .sidebar h2:first-child { margin-top: 0; }
+
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 12px; color: #666; margin-bottom: 4px; font-weight: 500; }
+        .form-group input, .form-group select { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; }
+        .form-group input:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1); }
+
+        .btn { width: 100%; padding: 10px; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; margin-top: 8px; transition: background 0.3s; }
+        .btn:hover { background: #5568d3; }
+        .btn:disabled { background: #b9c0e8; cursor: not-allowed; }
+        .btn-sec { background: #e9ecef; color: #444; }
+        .btn-sec:hover { background: #dde0e3; }
+
+        .main { padding: 30px; overflow-y: auto; }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin: 10px 0 20px; }
+        .metric { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 18px; border-radius: 8px; text-align: center; }
+        .metric-value { font-size: 26px; font-weight: bold; }
+        .metric-label { font-size: 12px; opacity: 0.9; margin-top: 5px; }
+
+        .chart-container { position: relative; height: 360px; margin: 20px 0; background: #f8f9fa; padding: 20px; border-radius: 8px; }
+
+        .ensaios-list { margin-top: 20px; }
+        .ensaio-card { background: #f8f9fa; padding: 18px; border-radius: 8px; margin-bottom: 15px; border-left: 4px solid #667eea; }
+        .ensaio-card.pendente { border-left-color: #f59e0b; }
+        .ensaio-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+        .ensaio-header h3 { color: #333; font-size: 16px; }
+        .badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #fef3c7; color: #92400e; }
+        .delete-btn { background: #dc3545; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+        .delete-btn:hover { background: #c82333; }
+
+        .ensaio-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 12px; }
+        .meta-item { font-size: 13px; color: #666; }
+        .meta-item strong { color: #333; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+        th { background: #667eea; color: white; padding: 8px; text-align: left; }
+        td { padding: 8px; border-bottom: 1px solid #e9ecef; }
+        tr:hover td { background: #f1f3ff; }
+
+        .muted { color: #999; text-align: center; margin: 40px 0; }
+        .hidden { display: none !important; }
+
+        /* Tela de login */
+        .login-overlay { position: fixed; inset: 0; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .login-card { background: white; padding: 36px; border-radius: 12px; width: 340px; max-width: 90vw; box-shadow: 0 8px 32px rgba(0,0,0,0.25); }
+        .login-card h1 { font-size: 20px; color: #333; margin-bottom: 4px; }
+        .login-card p { font-size: 13px; color: #888; margin-bottom: 20px; }
+        .login-error { color: #dc3545; font-size: 13px; margin-top: 10px; min-height: 18px; }
+
+        .config-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+        .config-row input { flex: 1; }
+        .config-row button { background: #dc3545; color: white; border: none; border-radius: 4px; width: 28px; height: 28px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <!-- ===== Tela de login ===== -->
+    <div id="login" class="login-overlay">
+        <div class="login-card">
+            <h1>🔒 Granulometria de Moagem</h1>
+            <p>Planta de Beneficiamento — Borborema</p>
+            <div class="form-group">
+                <label>E-mail de acesso</label>
+                <input type="email" id="login-email" autocomplete="username" placeholder="equipe@borborema">
+            </div>
+            <div class="form-group">
+                <label>Senha</label>
+                <input type="password" id="login-pass" autocomplete="current-password" placeholder="••••••••">
+            </div>
+            <button class="btn" id="login-btn">Entrar</button>
+            <div class="login-error" id="login-error"></div>
+        </div>
+    </div>
+
+    <!-- ===== Aplicativo ===== -->
+    <div id="app" class="container hidden">
+        <div class="header">
+            <h1>📊 Distribuição Granulométrica de Moagem</h1>
+            <p>Acompanhamento temporal da granulometria do produto — Borborema</p>
+            <button class="logout" id="logout-btn">Sair</button>
+        </div>
+
+        <div id="status" class="status-bar online">
+            <span class="status-dot"></span>
+            <span id="status-text">Conectado</span>
+        </div>
+
+        <div class="content">
+            <div class="sidebar">
+                <h2>➕ Novo Ensaio</h2>
+                <div class="form-group">
+                    <label>Nome do ensaio</label>
+                    <input type="text" id="nome" placeholder="ex: Ensaio 5">
+                </div>
+                <div class="form-group">
+                    <label>Data</label>
+                    <input type="date" id="data">
+                </div>
+                <div class="form-group">
+                    <label>Umidade (%)</label>
+                    <input type="number" id="umidade" placeholder="0" step="0.1" min="0">
+                </div>
+
+                <div id="massas-container"></div>
+
+                <button class="btn" id="save-btn">💾 Salvar Ensaio</button>
+
+                <h2>🔧 Malhas (abertura em mm)</h2>
+                <div id="malhas-config"></div>
+                <button class="btn btn-sec" id="add-malha-btn">+ Adicionar malha</button>
+                <button class="btn btn-sec" id="save-malhas-btn">Salvar malhas</button>
+
+                <h2>📋 Ensaios Salvos</h2>
+                <div id="ensaios-sidebar"></div>
+            </div>
+
+            <div class="main">
+                <div id="dashboard"></div>
+                <div class="chart-container"><canvas id="granChart"></canvas></div>
+                <div id="ensaios-list" class="ensaios-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+</body>
+</html>
